@@ -1,147 +1,127 @@
-# NIQ Innovation Enablement - Object Counter Challenge
+# Object Counter Challenge
 
-This repository implements the take-home assignment using a hexagonal architecture.
+take-home assignment solution.
 
-Core layers:
-- `counter/entrypoints`: Flask API routes and request/response validation.
-- `counter/domain`: use cases and business logic.
-- `counter/adapters`: infrastructure adapters (detector and repositories).
+The app is still the same core idea from the starter project: send an image + threshold, detect objects, and return either counts or raw predictions.
 
-Model used: SSD MobileNet v2 COCO (`tmp/model/ssd_mobilenet_v2/1/saved_model.pb`).
+I kept the hexagonal structure:
+- `counter/entrypoints` for Flask routes
+- `counter/domain` for use cases/business logic
+- `counter/adapters` for external systems (detector + repos)
 
-## Assignment deliverables in this repo
+Model used here is SSD MobileNet v2 COCO and it is expected at:
+- `tmp/model/ssd_mobilenet_v2/1/saved_model.pb`
 
-Implemented items:
-1. New predictions endpoint: `POST /predictions`.
-2. Relational repository adapter: PostgreSQL `CountPostgresRepo`.
-3. Source code review improvements.
-4. Implemented improvements (input validation, logging cleanup, opt-in debug images, Makefile automation).
-5. Multi-model setup design proposal.
-6. Testing enhancements (adapter integration contract tests + e2e suite).
-
-Detailed task answers, file mapping, and interviewer Q&A are in:
+If you want the full assignment breakdown (what changed task-by-task + interviewer Q&A), check:
 - `ASSIGNMENT_SUBMISSION.md`
 
-## Quick start
+## What I added
 
-### 1) Setup environment
+- new endpoint: `POST /predictions`
+- PostgreSQL adapter (`CountPostgresRepo`) in addition to in-memory + Mongo
+- better request validation
+- Makefile-based setup/run/test flow
+- integration + e2e style tests
+
+## Quick run
 
 ```bash
 make setup
-```
-
-### 2) Ensure model exists
-
-If the model is already present in `tmp/model`, this is a no-op.
-
-```bash
 make model-setup
-```
-
-### 3) Run app in dev mode (fake detector + in-memory repo)
-
-```bash
 make run-dev
 ```
 
-### 4) Run real services and prod mode
+That starts local dev mode using fake detector + in-memory repo.
 
-Start services:
+## Run with real services
+
+Bring infra up:
 
 ```bash
 make services-up
 ```
 
-Run app against real services:
+Run app in prod wiring:
 
 ```bash
 COUNT_REPO=mongo make run-prod
 ```
 
-or with PostgreSQL:
+or:
 
 ```bash
 COUNT_REPO=postgres make run-prod
 ```
 
-Stop services:
+When done:
 
 ```bash
 make services-down
 ```
 
-## API endpoints
+## API
 
 ### `POST /object-count`
 
-Input (multipart form-data):
-- `file`: image file (required)
-- `threshold`: float in `[0, 1]` (optional, defaults to `0.5`)
+Form fields:
+- `file` (required)
+- `threshold` (optional, default `0.5`, must be between `0` and `1`)
 
-Output:
-- `current_objects`: counts in current image above threshold
-- `total_objects`: persisted cumulative counts
+Returns:
+- `current_objects`
+- `total_objects`
 
 ### `POST /predictions`
 
-Input (multipart form-data):
-- `file`: image file (required)
-- `threshold`: float in `[0, 1]` (optional, defaults to `0.5`)
+Form fields:
+- `file` (required)
+- `threshold` (optional, default `0.5`, must be between `0` and `1`)
 
-Output:
-- list of predictions over threshold with `class_name`, `score`, and normalized `box`
+Returns predictions over threshold with:
+- `class_name`
+- `score`
+- `box` (`xmin`, `ymin`, `xmax`, `ymax`)
 
-### Validation behavior
+Validation notes:
+- missing file returns `400`
+- bad threshold returns `400`
 
-- Missing `file` returns HTTP `400`.
-- Invalid threshold (non-number or outside `[0, 1]`) returns HTTP `400`.
-
-## Examples
-
-Count endpoint:
+## Example calls
 
 ```bash
 curl -F "threshold=0.9" -F "file=@resources/images/cat.jpg" http://localhost:5000/object-count
-```
-
-Predictions endpoint:
-
-```bash
 curl -F "threshold=0.9" -F "file=@resources/images/cat.jpg" http://localhost:5000/predictions
 ```
 
 ## Tests
 
-Default test suite:
+Default:
 
 ```bash
 make test
 ```
 
-- Includes unit and integration tests.
-- Repository contract tests run for in-memory, MongoDB, and PostgreSQL adapters.
-- External-service-backed tests skip automatically if the service is unreachable.
+This runs unit/integration tests. Some infra-backed tests skip automatically if Mongo/Postgres is not reachable.
 
-End-to-end tests:
+E2E only:
 
 ```bash
 make test-e2e
 ```
 
-- Starts TF Serving and PostgreSQL through Makefile.
-- Runs only tests marked `e2e`.
+It starts TF Serving + Postgres and runs tests marked `e2e`.
 
-Note for Apple Silicon:
-- The default `tensorflow/serving` image may fail with `Illegal instruction` due amd64/AVX expectations.
-- In that case, e2e tests are skipped instead of failing the full test run.
+Apple Silicon note:
+- `tensorflow/serving` default image can crash with `Illegal instruction` on some ARM Macs.
+- In that case, e2e tests skip instead of failing the whole suite.
 
-## Useful configuration
+## Useful env vars
 
 - `ENV=dev|prod`
 - `COUNT_REPO=mongo|postgres`
 - `POSTGRES_DSN=postgresql://...`
 - `TFS_HOST`, `TFS_PORT`, `MODEL_NAME`
-- `DEBUG_IMAGES=1` to write debug images to `tmp/debug`
+- `DEBUG_IMAGES=1` (writes debug images to `tmp/debug`)
 
 ## Make targets
 
@@ -149,7 +129,7 @@ Note for Apple Silicon:
 make help
 ```
 
-Primary targets:
+Main targets:
 - `setup`
 - `model-setup`
 - `run-dev`
