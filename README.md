@@ -12,9 +12,6 @@ I kept the hexagonal structure:
 Model used here is SSD MobileNet v2 COCO and it is expected at:
 - `tmp/model/ssd_mobilenet_v2/1/saved_model.pb`
 
-If you want the full assignment breakdown (what changed task-by-task + interviewer Q&A), check:
-- `ASSIGNMENT_SUBMISSION.md`
-
 ## What I added
 
 - new endpoint: `POST /predictions`
